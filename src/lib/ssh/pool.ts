@@ -152,11 +152,50 @@ class SshPool {
   }
 
   /** Run a command and capture full output. */
-  async exec(target: SshTarget, command: string, options?: { cwd?: string }): Promise<ExecResult> {
+  async exec(
+    target: SshTarget,
+    command: string,
+    options?: { cwd?: string; /** Cap captured stdout/stderr to avoid ERR_OUTPUT_TOO_LARGE. */ maxCaptureBytes?: number },
+  ): Promise<ExecResult> {
     if (isE2eMode()) return { code: 0, stdout: 'ok', stderr: '' };
     return this.withFreshConnection(target, async (ssh) => {
-      const result = await ssh.execCommand(command, { cwd: options?.cwd });
-      return { code: result.code, stdout: result.stdout, stderr: result.stderr };
+      if (options?.maxCaptureBytes == null) {
+        const result = await ssh.execCommand(command, { cwd: options?.cwd });
+        return { code: result.code, stdout: result.stdout, stderr: result.stderr };
+      }
+      const max = options.maxCaptureBytes;
+      let stdout = '';
+      let stderr = '';
+      let stdoutFull = false;
+      let stderrFull = false;
+      const append = (side: 'stdout' | 'stderr', chunk: Buffer) => {
+        const s = chunk.toString('utf8');
+        if (side === 'stdout') {
+          if (stdoutFull) return;
+          if (stdout.length + s.length > max) {
+            stdout += s.slice(0, Math.max(0, max - stdout.length));
+            stdoutFull = true;
+          } else {
+            stdout += s;
+          }
+        } else {
+          if (stderrFull) return;
+          if (stderr.length + s.length > max) {
+            stderr += s.slice(0, Math.max(0, max - stderr.length));
+            stderrFull = true;
+          } else {
+            stderr += s;
+          }
+        }
+      };
+      // `noBuffer` is supported on node-ssh 14+ (package.json); local lock may still be 13.x.
+      const result = await ssh.execCommand(command, {
+        cwd: options?.cwd,
+        noBuffer: true,
+        onStdout: (chunk: Buffer) => append('stdout', chunk),
+        onStderr: (chunk: Buffer) => append('stderr', chunk),
+      } as Parameters<NodeSSH['execCommand']>[1]);
+      return { code: result.code, stdout, stderr };
     });
   }
 
@@ -174,19 +213,21 @@ class SshPool {
     return this.withFreshConnection(target, async (ssh) => {
       let stdout = '';
       let stderr = '';
+      // Required on node-ssh 14+ so large streams do not throw ERR_OUTPUT_TOO_LARGE.
       const result = await ssh.execCommand(command, {
         cwd: options?.cwd,
-        onStdout: (chunk) => {
+        noBuffer: true,
+        onStdout: (chunk: Buffer) => {
           const s = chunk.toString('utf8');
           stdout += s;
           sink(s, 'stdout');
         },
-        onStderr: (chunk) => {
+        onStderr: (chunk: Buffer) => {
           const s = chunk.toString('utf8');
           stderr += s;
           sink(s, 'stderr');
         },
-      });
+      } as Parameters<NodeSSH['execCommand']>[1]);
       return { code: result.code, stdout, stderr };
     });
   }
