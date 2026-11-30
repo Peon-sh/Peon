@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { displayNameSchema } from '@/lib/validation/display-name';
 
 const githubBase = {
-  name: z.string().min(1).max(80),
+  name: displayNameSchema(80),
   organization: z.string().max(120).nullable().optional(),
   apiUrl: z.string().url().max(255).optional(),
   htmlUrl: z.string().url().max(255).optional(),
@@ -18,7 +19,7 @@ const githubBase = {
 };
 
 const gitlabBase = {
-  name: z.string().min(1).max(80),
+  name: displayNameSchema(80),
   organization: z.string().max(120).nullable().optional(),
   apiUrl: z.string().url().max(255).optional(),
   htmlUrl: z.string().url().max(255).optional(),

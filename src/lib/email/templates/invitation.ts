@@ -1,3 +1,4 @@
+import { escapeHtml } from '@/lib/email/escape-html';
 import { emailBodySection, emailCtaButton, wrapEmail } from './shell';
 
 export function invitationEmailTemplate(input: {
@@ -6,6 +7,7 @@ export function invitationEmailTemplate(input: {
 }): { subject: string; html: string; text: string } {
   const label = input.kind === 'workspace' ? 'workspace' : 'project';
   const subject = `You've been invited to a ${label} on Peon`;
+  const safeUrl = escapeHtml(input.url);
   const body = emailBodySection(`
               <p style="font-size: 16px; line-height: 24px; color: #171717; font-weight: 600; margin: 0 0 8px;">
                 You&apos;re invited
@@ -17,7 +19,7 @@ export function invitationEmailTemplate(input: {
               ${emailCtaButton(input.url, 'Accept invitation')}
               <p style="font-size: 12px; line-height: 18px; color: #8A8A8A; margin: 24px 0 0;">
                 Or open this link:
-                <a href="${input.url}" style="color: #5E6AD2; text-decoration: underline;">${input.url}</a>
+                <a href="${safeUrl}" style="color: #5E6AD2; text-decoration: underline;">${safeUrl}</a>
               </p>`);
 
   return {
