@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ZodError } from 'zod';
-import { AppError, ValidationError } from '@/lib/errors';
+import { AppError, TooManyRequestsError, ValidationError } from '@/lib/errors';
 
 export function ok<T>(data: T, init?: number | ResponseInit) {
   const status = typeof init === 'number' ? init : (init?.status ?? 200);
@@ -25,6 +25,11 @@ export function handleError(error: unknown) {
   }
   if (error instanceof ValidationError) {
     return fail(error.message, error.status, error.code, error.details);
+  }
+  if (error instanceof TooManyRequestsError) {
+    const res = fail(error.message, error.status, error.code);
+    res.headers.set('Retry-After', String(error.retryAfterSeconds));
+    return res;
   }
   if (error instanceof AppError) {
     return fail(error.message, error.status, error.code);
