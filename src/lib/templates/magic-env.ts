@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 
 /**
  * Template "magic" environment variable generation (SERVICE_* placeholders).
@@ -8,10 +8,17 @@ import { randomBytes } from 'node:crypto';
  * `SERVICE_BASE64_64_SECRETKEYBASE`). At creation time we scan the compose
  * file, discover every magic key, and generate a concrete value for each so
  * docker compose can interpolate them from the service's `.env`.
+ *
+ * Coolify-compatible Supabase JWTs:
+ * `SERVICE_SUPABASEANON_*` / `SERVICE_SUPABASESERVICE_*` are HS256 JWTs signed
+ * with `SERVICE_PASSWORD_JWT` (roles `anon` / `service_role`).
  */
 
 const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 const SYMBOLS = '!@#$%^&*()_+';
+
+/** ~100 years — matches Coolify's Supabase anon/service key lifetime. */
+const SUPABASE_JWT_TTL_SECONDS = 60 * 60 * 24 * 365 * 100;
 
 function randomString(length: number, alphabet: string = ALNUM): string {
   const bytes = randomBytes(length);
@@ -53,6 +60,7 @@ interface ParsedKey {
 }
 
 const LENGTH_COMMANDS = new Set(['PASSWORD', 'PASSWORDWITHSYMBOLS', 'BASE64', 'REALBASE64', 'HEX', 'USER']);
+const SUPABASE_JWT_COMMANDS = new Set(['SUPABASEANON', 'SUPABASESERVICE']);
 
 function parseMagicKey(key: string): ParsedKey | null {
   const parts = key.split('_');
@@ -79,6 +87,23 @@ function hostFor(ctx: MagicEnvContext): string {
   return `${ctx.serviceSlug}-${shortId}.${base}`;
 }
 
+/** HS256 JWT for Supabase anon / service_role API keys (Coolify-compatible). */
+export function createSupabaseMagicJwt(jwtSecret: string, role: 'anon' | 'service_role'): string {
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const payload = Buffer.from(
+    JSON.stringify({
+      role,
+      iss: 'supabase',
+      iat: now,
+      exp: now + SUPABASE_JWT_TTL_SECONDS,
+    }),
+  ).toString('base64url');
+  const signingInput = `${header}.${payload}`;
+  const sig = createHmac('sha256', jwtSecret).update(signingInput).digest('base64url');
+  return `${signingInput}.${sig}`;
+}
+
 function valueFor(parsed: ParsedKey, ctx: MagicEnvContext): string {
   const len = parsed.length ?? 32;
   switch (parsed.command) {
@@ -99,7 +124,9 @@ function valueFor(parsed: ParsedKey, ctx: MagicEnvContext): string {
     case 'REALBASE64':
       return Buffer.from(randomString(len)).toString('base64');
     case 'HEX':
-      return randomBytes(Math.ceil(len / 2)).toString('hex').slice(0, len);
+      return randomBytes(Math.ceil(len / 2))
+        .toString('hex')
+        .slice(0, len);
     default:
       // Unknown command - behave like a generic secret.
       return randomString(32);
@@ -110,14 +137,22 @@ function valueFor(parsed: ParsedKey, ctx: MagicEnvContext): string {
  * Generate values for every magic key found in `compose`.
  * FQDN/URL keys sharing the same identifier resolve to the same host, and both
  * variants are always emitted so cross-references inside the template work.
+ *
+ * Supabase anon/service keys are generated after `SERVICE_PASSWORD_JWT` so they
+ * can be signed with that secret.
  */
 export function generateMagicEnv(compose: string, ctx: MagicEnvContext): Record<string, string> {
   const out: Record<string, string> = {};
   const keys = extractMagicKeys(compose);
+  const supabaseKeys: string[] = [];
 
   for (const key of keys) {
     const parsed = parseMagicKey(key);
     if (!parsed) continue;
+    if (SUPABASE_JWT_COMMANDS.has(parsed.command)) {
+      supabaseKeys.push(key);
+      continue;
+    }
     if (out[key] !== undefined) continue;
     out[key] = valueFor(parsed, ctx);
 
@@ -132,6 +167,23 @@ export function generateMagicEnv(compose: string, ctx: MagicEnvContext): Record<
       }
     }
   }
+
+  if (supabaseKeys.length > 0) {
+    // Coolify requires SERVICE_PASSWORD_JWT; ensure a secret exists so keys are
+    // never emitted as random non-JWT strings.
+    if (!out.SERVICE_PASSWORD_JWT) {
+      out.SERVICE_PASSWORD_JWT = randomString(32);
+    }
+    const jwtSecret = out.SERVICE_PASSWORD_JWT;
+    for (const key of supabaseKeys) {
+      if (out[key] !== undefined) continue;
+      const parsed = parseMagicKey(key);
+      if (!parsed) continue;
+      const role = parsed.command === 'SUPABASEANON' ? 'anon' : 'service_role';
+      out[key] = createSupabaseMagicJwt(jwtSecret, role);
+    }
+  }
+
   return out;
 }
 
@@ -145,7 +197,10 @@ export function parseEnvSeed(envs: string): Record<string, string> {
     if (eq === -1) continue;
     const key = trimmed.slice(0, eq).trim();
     let value = trimmed.slice(eq + 1).trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
       value = value.slice(1, -1);
     }
     out[key] = value;
