@@ -1,3 +1,4 @@
+import { escapeHtml } from '@/lib/email/escape-html';
 import { emailBodySection, emailCtaButton, wrapEmail } from './shell';
 import { serverEnv } from '@/lib/env';
 
@@ -7,7 +8,8 @@ export function welcomeEmailTemplate(name?: string | null): {
   text: string;
 } {
   const subject = 'Welcome to Peon';
-  const greeting = name?.trim() ? `Hi ${name.trim()},` : 'Hi there,';
+  const rawGreeting = name?.trim() ? `Hi ${name.trim()},` : 'Hi there,';
+  const greeting = escapeHtml(rawGreeting);
   const appUrl = serverEnv().APP_URL.replace(/\/$/, '');
   const body = emailBodySection(`
               <p style="font-size: 16px; line-height: 24px; color: #171717; font-weight: 600; margin: 0 0 8px;">
@@ -29,6 +31,6 @@ export function welcomeEmailTemplate(name?: string | null): {
   return {
     subject,
     html: wrapEmail(subject, body),
-    text: `${greeting}\n\nWelcome to Peon. Open your dashboard: ${appUrl}/dashboard\n`,
+    text: `${rawGreeting}\n\nWelcome to Peon. Open your dashboard: ${appUrl}/dashboard\n`,
   };
 }

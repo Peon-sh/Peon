@@ -17,6 +17,7 @@ import { updateUserById } from '@/services/internal/auth/users';
 import { AppError, UnauthorizedError, ValidationError } from '@/lib/errors';
 import type { User } from '@/lib/prisma';
 import { isInstanceOwnerEmail } from '@/lib/auth/instance-owner';
+import { assertSafeDisplayName } from '@/lib/validation/display-name';
 
 const AVATAR_CONTENT_TYPES: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -47,6 +48,7 @@ export const ProfileService = {
     const trimmed = name.trim();
     if (!trimmed) throw new ValidationError('Name is required.');
     if (trimmed.length > 100) throw new ValidationError('Name must be at most 100 characters.');
+    assertSafeDisplayName(trimmed);
     const updated = await updateUserById(user.id, { name: trimmed });
     return withReissuedToken(updated, sid);
   },

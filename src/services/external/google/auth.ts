@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { AppError, UnauthorizedError } from '@/lib/errors';
 import { isE2eMode } from '@/lib/e2e';
+import { sanitizeDisplayName } from '@/lib/validation/display-name';
 
 const TOKENINFO_URL = 'https://oauth2.googleapis.com/tokeninfo';
 const USERINFO_URL = 'https://www.googleapis.com/oauth2/v2/userinfo';
@@ -124,10 +125,11 @@ export async function verifyGoogleToken(accessToken: string): Promise<GoogleUser
 }
 
 export function normalizeGoogleUser(info: GoogleUserInfo) {
+  const rawName = info.name ?? info.email.split('@')[0];
   return {
     googleId: info.id ?? info.sub ?? '',
     email: info.email,
-    name: info.name ?? info.email.split('@')[0],
+    name: sanitizeDisplayName(rawName) || info.email.split('@')[0],
     picture: info.picture,
     verified: info.verified_email ?? info.email_verified ?? false,
   };
