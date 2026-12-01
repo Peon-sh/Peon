@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { displayNameSchema } from '@/lib/validation/display-name';
 import { ENV_VAR_KEY, MAX_ENV_VAR_KEY_LENGTH } from '@/lib/env-var-key';
 import { isSafeGitRefName, MAX_GIT_REF_LENGTH } from '@/lib/git/ref';
 import { SERVICE_CONTROL_ACTIONS } from '@/lib/service-control';
@@ -50,7 +51,7 @@ export const databaseEngineEnum = z.enum([
 export const gitSourceTypeEnum = z.enum(['PUBLIC', 'GITHUB_APP', 'DEPLOY_KEY', 'GITLAB_APP']);
 
 const baseFields = {
-  name: z.string().min(1).max(120),
+  name: displayNameSchema(120),
   description: z.string().max(1000).optional(),
   serverId: z.string().min(1),
   destinationId: z.string().min(1).optional(),
@@ -121,7 +122,7 @@ export const createServiceSchema = z.discriminatedUnion('kind', [
 export type CreateServiceInput = z.infer<typeof createServiceSchema>;
 
 export const updateServiceSchema = z.object({
-  name: z.string().min(1).max(120).optional(),
+  name: displayNameSchema(120).optional(),
   description: z.string().max(1000).nullable().optional(),
   serverId: z.string().min(1).nullable().optional(),
   destinationId: z.string().min(1).nullable().optional(),
@@ -199,7 +200,7 @@ export const upsertEnvSchema = z.object({
 export type UpsertEnvInput = z.infer<typeof upsertEnvSchema>;
 
 export const upsertTaskSchema = z.object({
-  name: z.string().min(1).max(120),
+  name: displayNameSchema(120),
   command: z.string().min(1),
   frequency: z.string().min(1), // 5-field cron
   container: z.string().nullable().optional(),
@@ -243,7 +244,7 @@ export const execCommandSchema = z.object({
 export type ExecCommandInput = z.infer<typeof execCommandSchema>;
 
 export const upsertVolumeSchema = z.object({
-  name: z.string().min(1).max(120),
+  name: displayNameSchema(120),
   mountPath: z.string().min(1),
   hostPath: z.string().nullable().optional(),
   isBindMount: z.boolean().default(false),
