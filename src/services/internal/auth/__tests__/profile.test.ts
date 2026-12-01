@@ -138,6 +138,12 @@ describe('ProfileService.updateName', () => {
     );
   });
 
+  it('rejects names with angle brackets', async () => {
+    await expect(
+      ProfileService.updateName(baseUser as never, 'sid', '<svg onload=alert(1)>'),
+    ).rejects.toThrow(/cannot contain/);
+  });
+
   it('saves trimmed name', async () => {
     const result = await ProfileService.updateName(baseUser as never, 'sid', '  Ada Lovelace  ');
     expect(updateUserById).toHaveBeenCalledWith('u1', { name: 'Ada Lovelace' });

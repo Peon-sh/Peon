@@ -211,6 +211,15 @@ describe('verifyGoogleToken', () => {
     expect(normalizeGoogleUser(info).name).toBe('user');
   });
 
+  it('strips HTML breakout characters from Google display names', () => {
+    expect(
+      normalizeGoogleUser({
+        email: 'user@example.com',
+        name: '<b>PWN26192</b>',
+      }).name,
+    ).toBe('bPWN26192/b');
+  });
+
   it('rejects a token with no resolvable subject', async () => {
     mockGoogle({
       tokeninfo: { aud: CLIENT_ID, email: PROFILE.email, email_verified: 'true' },

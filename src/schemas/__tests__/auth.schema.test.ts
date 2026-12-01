@@ -8,6 +8,14 @@ const base = {
   code: '123456',
 };
 
+describe('signupCompleteSchema name', () => {
+  it('rejects HTML breakout characters in name', () => {
+    expect(
+      signupCompleteSchema.safeParse({ ...base, name: '<svg onload=alert(1)>' }).success,
+    ).toBe(false);
+  });
+});
+
 describe('signupCompleteSchema attribution', () => {
   it('accepts signup without attribution', () => {
     expect(signupCompleteSchema.safeParse(base).success).toBe(true);
