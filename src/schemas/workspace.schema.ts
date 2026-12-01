@@ -1,12 +1,13 @@
 import { z } from 'zod';
+import { displayNameSchema } from '@/lib/validation/display-name';
 
 export const createWorkspaceSchema = z.object({
-  name: z.string().min(1).max(80),
+  name: displayNameSchema(80),
   description: z.string().max(500).optional(),
 });
 
 export const updateWorkspaceSchema = z.object({
-  name: z.string().min(1).max(80).optional(),
+  name: displayNameSchema(80).optional(),
   description: z.string().max(500).nullable().optional(),
 });
 
@@ -37,12 +38,12 @@ export const listAuditSchema = z.object({
 });
 
 export const createProjectSchema = z.object({
-  name: z.string().min(1).max(80),
+  name: displayNameSchema(80),
   description: z.string().max(500).optional(),
 });
 
 export const updateProjectSchema = z.object({
-  name: z.string().min(1).max(80).optional(),
+  name: displayNameSchema(80).optional(),
   description: z.string().max(500).nullable().optional(),
   wildcardDomain: z.string().max(255).nullable().optional(),
 });

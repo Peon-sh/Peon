@@ -7,6 +7,7 @@ import { enqueueEmail } from '@/lib/email/enqueue';
 import { invitationEmailTemplate } from '@/lib/email/templates/invitation';
 import { serverEnv } from '@/lib/env';
 import { resolveProfilePictureUrl } from '@/lib/auth/profile-picture';
+import { assertNotDisposableEmail } from '@/lib/auth/disposable-email';
 import { assertInvitedUser, type InviteeIdentity } from '@/lib/auth/invitation';
 import { AppError, ConflictError, NotFoundError } from '@/lib/errors';
 import { AuditService } from '@/services/internal/audit/audit';
@@ -233,6 +234,7 @@ export const ProjectService = {
     input: { email: string; role: ProjectRole },
   ) {
     const email = input.email.toLowerCase();
+    assertNotDisposableEmail(email);
     const user = await getUserByEmail(email);
 
     if (user) {
