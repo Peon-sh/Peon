@@ -3,6 +3,8 @@
  * Layout: full-width grey background with a centered 560px white content card.
  */
 
+import { escapeHtml } from '@/lib/email/escape-html';
+
 const SUPPORT_EMAIL = 'support@peon.sh';
 const BRAND = 'Peon';
 const ACCENT = '#5E6AD2';
@@ -17,7 +19,7 @@ export function emailHead(title: string): string {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-  <title>${title}</title>
+  <title>${escapeHtml(title)}</title>
   <!--[if mso]>
   <noscript>
     <xml>
@@ -119,8 +121,8 @@ export function emailCtaButton(href: string, label: string): string {
               <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top: 24px;">
                 <tr>
                   <td style="border-radius: 8px; background-color: ${ACCENT};">
-                    <a href="${href}" style="display: inline-block; padding: 12px 22px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
-                      ${label}
+                    <a href="${escapeHtml(href)}" style="display: inline-block; padding: 12px 22px; font-size: 14px; font-weight: 600; color: #ffffff; text-decoration: none;">
+                      ${escapeHtml(label)}
                     </a>
                   </td>
                 </tr>

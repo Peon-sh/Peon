@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { displayNameSchema } from '@/lib/validation/display-name';
 
 export const createTagSchema = z.object({
-  name: z.string().min(1).max(80),
+  name: displayNameSchema(80),
 });
 
 export type CreateTagInput = z.infer<typeof createTagSchema>;

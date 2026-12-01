@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { displayNameSchema } from '@/lib/validation/display-name';
 
 export const createStorageSchema = z.object({
-  name: z.string().min(1).max(80),
+  name: displayNameSchema(80),
   description: z.string().max(500).nullable().optional(),
   region: z.string().min(1).max(80).default('us-east-1'),
   endpoint: z.string().max(255).nullable().optional(),
@@ -11,7 +12,7 @@ export const createStorageSchema = z.object({
 });
 
 export const updateStorageSchema = z.object({
-  name: z.string().min(1).max(80).optional(),
+  name: displayNameSchema(80).optional(),
   description: z.string().max(500).nullable().optional(),
   region: z.string().min(1).max(80).optional(),
   endpoint: z.string().max(255).nullable().optional(),

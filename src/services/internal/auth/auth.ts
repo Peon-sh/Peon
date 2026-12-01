@@ -16,6 +16,7 @@ import {
 } from '@/services/internal/auth/users';
 import { writeUserAttributionOnce } from '@/services/internal/auth/attribution';
 import type { AttributionInput } from '@/lib/attribution';
+import { assertNotDisposableEmail } from '@/lib/auth/disposable-email';
 import { isInstanceOwnerEmail } from '@/lib/auth/instance-owner';
 import { enqueueEmail } from '@/lib/email/enqueue';
 import { welcomeEmailTemplate } from '@/lib/email/templates/welcome';
@@ -87,6 +88,7 @@ async function sendWelcomeEmail(user: User): Promise<void> {
 export const AuthService = {
   /** Step 1 of signup: validate email is free and send an OTP. */
   async initiateSignup(email: string): Promise<void> {
+    assertNotDisposableEmail(email);
     if (await getUserByEmail(email)) {
       throw new ConflictError('An account with this email already exists.');
     }
@@ -104,6 +106,7 @@ export const AuthService = {
     },
     meta: SessionRequestMeta,
   ): Promise<AuthenticatedUser> {
+    assertNotDisposableEmail(input.email);
     const passwordError = validatePassword(input.password);
     if (passwordError) throw new ValidationError(passwordError);
 
@@ -169,6 +172,8 @@ export const AuthService = {
       return issue(user, meta);
     }
 
+    assertNotDisposableEmail(normalized.email);
+
     const isFirstUser = (await countUsers()) === 0;
     user = await createUser({
       email: normalized.email,
@@ -185,6 +190,7 @@ export const AuthService = {
   },
 
   async resendOtp(email: string, purpose: 'SIGNUP' | 'RESET_PASSWORD'): Promise<void> {
+    if (purpose === 'SIGNUP') assertNotDisposableEmail(email);
     await OTPService.generateAndSend(email, purpose);
   },
 
