@@ -1,6 +1,7 @@
 import { prisma } from '../src/lib/prisma';
 import { enqueue } from '../src/lib/queue/sqs';
 import { cronMatches } from '../src/lib/queue/cron';
+import { pruneRateLimitHits } from '../src/lib/rate-limit';
 
 /**
  * Cron scheduler (run via `pnpm schedule`). Evaluates enabled scheduled
@@ -70,6 +71,12 @@ async function tick(log: Log) {
     if (!shouldFire(`cleanup:${setting.serverId}`, setting.dockerCleanupFrequency, now)) continue;
     await enqueue({ type: 'server.cleanup', serverId: setting.serverId });
     log(`enqueued server.cleanup for server ${setting.serverId}`);
+  }
+
+  // Hourly: delete expired rate-limit hits (one-off emails/IPs are never pruned otherwise)
+  if (shouldFire('ratelimit:prune', '@hourly', now)) {
+    const deleted = await pruneRateLimitHits(now);
+    log(`pruned ${deleted} expired rate-limit hits`);
   }
 }
 
