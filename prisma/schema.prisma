@@ -151,6 +151,18 @@ model EmailOtp {
   @@index([email, purpose])
 }
 
+/// One row per rate-limited action (e.g. a password-reset OTP request).
+/// `key` identifies the bucket, such as "otp:reset:email:a@b.com".
+model RateLimitHit {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+  // Used by the hourly cleanup that deletes all expired hits.
+  @@index([createdAt])
+}
+
 model Workspace {
   id          String  @id @default(cuid())
   name        String
