@@ -1,12 +1,21 @@
+import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { parseDomain } from '@/lib/docker/labels';
-import { generateMagicEnv } from '@/lib/templates/magic-env';
+import { createSupabaseMagicJwt, generateMagicEnv } from '@/lib/templates/magic-env';
 
 const ctx = {
   serviceSlug: 'n8n',
   serviceUuid: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
   baseDomain: '1.2.3.4.sslip.io',
 };
+
+function verifyHs256(jwt: string, secret: string): Record<string, unknown> {
+  const [header, payload, sig] = jwt.split('.');
+  expect(header && payload && sig).toBeTruthy();
+  const expected = createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url');
+  expect(sig).toBe(expected);
+  return JSON.parse(Buffer.from(payload!, 'base64url').toString()) as Record<string, unknown>;
+}
 
 describe('magic env SERVICE_URL scheme', () => {
   it('emits https URLs alongside the bare FQDN', () => {
@@ -41,5 +50,49 @@ describe('magic env SERVICE_URL scheme', () => {
     const env = generateMagicEnv('SERVICE_FQDN_APP', { ...ctx, https: true });
 
     expect(env.SERVICE_URL_APP).toBe(`https://${env.SERVICE_FQDN_APP}`);
+  });
+});
+
+describe('magic env Supabase JWTs', () => {
+  it('signs anon and service_role keys with SERVICE_PASSWORD_JWT', () => {
+    const env = generateMagicEnv(
+      'SERVICE_PASSWORD_JWT SERVICE_SUPABASEANON_KEY SERVICE_SUPABASESERVICE_KEY',
+      ctx,
+    );
+
+    expect(env.SERVICE_PASSWORD_JWT).toMatch(/^[A-Za-z0-9]{32}$/);
+    expect(env.SERVICE_SUPABASEANON_KEY!.split('.')).toHaveLength(3);
+    expect(env.SERVICE_SUPABASESERVICE_KEY!.split('.')).toHaveLength(3);
+
+    const anon = verifyHs256(env.SERVICE_SUPABASEANON_KEY!, env.SERVICE_PASSWORD_JWT!);
+    expect(anon.role).toBe('anon');
+    expect(anon.iss).toBe('supabase');
+
+    const service = verifyHs256(env.SERVICE_SUPABASESERVICE_KEY!, env.SERVICE_PASSWORD_JWT!);
+    expect(service.role).toBe('service_role');
+    expect(service.iss).toBe('supabase');
+  });
+
+  it('still creates JWTs when supabase keys appear before the password key in compose', () => {
+    const env = generateMagicEnv(
+      'SERVICE_SUPABASESERVICE_KEY SERVICE_SUPABASEANON_KEY SERVICE_PASSWORD_JWT',
+      ctx,
+    );
+
+    const anon = verifyHs256(env.SERVICE_SUPABASEANON_KEY!, env.SERVICE_PASSWORD_JWT!);
+    expect(anon.role).toBe('anon');
+  });
+
+  it('createSupabaseMagicJwt embeds the requested role', () => {
+    const jwt = createSupabaseMagicJwt('test-secret-at-least-32-chars!!', 'service_role');
+    const claims = verifyHs256(jwt, 'test-secret-at-least-32-chars!!');
+    expect(claims.role).toBe('service_role');
+  });
+
+  it('does not change ordinary PASSWORD generation for other services', () => {
+    const env = generateMagicEnv('SERVICE_PASSWORD_POSTGRES SERVICE_USER_ADMIN', ctx);
+    expect(env.SERVICE_PASSWORD_POSTGRES).toMatch(/^[A-Za-z0-9]{32}$/);
+    expect(env.SERVICE_USER_ADMIN).toMatch(/^[A-Za-z0-9]{16}$/);
+    expect(env.SERVICE_SUPABASEANON_KEY).toBeUndefined();
   });
 });

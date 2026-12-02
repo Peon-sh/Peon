@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { displayNameSchema } from '@/lib/validation/display-name';
 import { isValidSshHost, normalizeSshHost } from '@/lib/ssh/host';
 
 // ---- Private keys ----
 export const createPrivateKeySchema = z
   .object({
-    name: z.string().min(1).max(80),
+    name: displayNameSchema(80),
     description: z.string().max(500).optional(),
     // When provided, the pasted private key is used; otherwise a new keypair is generated.
     privateKey: z.string().min(1).optional(),
@@ -18,7 +19,7 @@ export const createPrivateKeySchema = z
 
 // ---- API tokens ----
 export const createTokenSchema = z.object({
-  name: z.string().min(1).max(80),
+  name: displayNameSchema(80),
   expiresAt: z.string().datetime().optional(),
 });
 
@@ -35,7 +36,7 @@ const serverHostSchema = z
   });
 
 export const createServerSchema = z.object({
-  name: z.string().min(1).max(80),
+  name: displayNameSchema(80),
   description: z.string().max(500).optional(),
   ip: serverHostSchema,
   port: z.number().int().min(1).max(65535).default(22),
@@ -45,7 +46,7 @@ export const createServerSchema = z.object({
 });
 
 export const updateServerSchema = z.object({
-  name: z.string().min(1).max(80).optional(),
+  name: displayNameSchema(80).optional(),
   description: z.string().max(500).nullable().optional(),
   ip: serverHostSchema.optional(),
   port: z.number().int().min(1).max(65535).optional(),
@@ -90,7 +91,7 @@ export const validateServerSchema = z.object({
 });
 
 export const createDestinationSchema = z.object({
-  name: z.string().min(1).max(80),
+  name: displayNameSchema(80),
   network: z.string().min(1).max(80).default('peon'),
   isSwarm: z.boolean().default(false),
 });

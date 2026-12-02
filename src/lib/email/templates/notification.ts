@@ -1,3 +1,4 @@
+import { escapeHtml } from '@/lib/email/escape-html';
 import { emailBodySection, emailCtaButton, wrapEmail } from './shell';
 
 export type NotificationEmailSeverity = 'success' | 'error' | 'warning' | 'info';
@@ -30,14 +31,6 @@ const SEVERITY_PILL: Record<NotificationEmailSeverity, { bg: string; fg: string 
   warning: { bg: '#FFF6E5', fg: '#B7791F' },
   info: { bg: '#E8F4FC', fg: '#1565C0' },
 };
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 /** Transactional email for workspace event notifications (deploy, backup, …). */
 export function notificationEmailTemplate(message: NotificationEmailInput): {

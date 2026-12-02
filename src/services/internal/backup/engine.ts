@@ -47,8 +47,10 @@ export async function runBackup(backupId: string, executionId: string): Promise<
   try {
     const quotedPath = shellSingleQuote(remotePath);
     const dump = dockerExecShellCommand(name, spec.dumpCommand(creds, { dumpAll }));
+    // Redirect dump to a host file so SQL never streams over SSH. Cap capture so
+    // a noisy stderr cannot trip node-ssh ERR_OUTPUT_TOO_LARGE.
     const script = `mkdir -p /data/peon/backups && ${dump} > ${quotedPath} && ls -la ${quotedPath}`;
-    const res = await sshPool.exec(target, script);
+    const res = await sshPool.exec(target, script, { maxCaptureBytes: 64_000 });
     if (res.code !== 0) throw new Error(res.stderr || 'Dump failed.');
 
     let s3Uploaded = false;
@@ -143,7 +145,9 @@ export async function runRestore(serviceId: string, filename: string): Promise<v
   const restore = dockerExecShellCommand(name, spec.restoreCommand(creds, { dumpAll }), {
     interactive: true,
   });
-  const res = await sshPool.exec(target, `${restore} < ${quotedPath}`);
+  const res = await sshPool.exec(target, `${restore} < ${quotedPath}`, {
+    maxCaptureBytes: 64_000,
+  });
   if (res.code !== 0) throw new Error(res.stderr || 'Restore failed.');
 }
 
