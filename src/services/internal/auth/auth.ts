@@ -4,6 +4,7 @@ import { hashPassword, comparePassword, validatePassword } from '@/lib/auth/pass
 import { resolveProfilePictureUrl } from '@/lib/auth/profile-picture';
 import type { SessionRequestMeta } from '@/lib/auth/session-meta';
 import { OTPService } from '@/services/internal/email/otp';
+import { assertResetOtpAllowed } from '@/services/internal/auth/otp-rate-limit';
 import { AuthSessionService } from '@/services/internal/auth/sessions';
 import { createPersonalWorkspace } from '@/services/internal/workspace/provisioning';
 import { verifyGoogleToken, normalizeGoogleUser } from '@/services/external/google/auth';
@@ -16,6 +17,7 @@ import {
 } from '@/services/internal/auth/users';
 import { writeUserAttributionOnce } from '@/services/internal/auth/attribution';
 import type { AttributionInput } from '@/lib/attribution';
+import { assertNotDisposableEmail } from '@/lib/auth/disposable-email';
 import { isInstanceOwnerEmail } from '@/lib/auth/instance-owner';
 import { enqueueEmail } from '@/lib/email/enqueue';
 import { welcomeEmailTemplate } from '@/lib/email/templates/welcome';
@@ -87,6 +89,7 @@ async function sendWelcomeEmail(user: User): Promise<void> {
 export const AuthService = {
   /** Step 1 of signup: validate email is free and send an OTP. */
   async initiateSignup(email: string): Promise<void> {
+    assertNotDisposableEmail(email);
     if (await getUserByEmail(email)) {
       throw new ConflictError('An account with this email already exists.');
     }
@@ -104,6 +107,7 @@ export const AuthService = {
     },
     meta: SessionRequestMeta,
   ): Promise<AuthenticatedUser> {
+    assertNotDisposableEmail(input.email);
     const passwordError = validatePassword(input.password);
     if (passwordError) throw new ValidationError(passwordError);
 
@@ -169,6 +173,8 @@ export const AuthService = {
       return issue(user, meta);
     }
 
+    assertNotDisposableEmail(normalized.email);
+
     const isFirstUser = (await countUsers()) === 0;
     user = await createUser({
       email: normalized.email,
@@ -184,11 +190,24 @@ export const AuthService = {
     return issue(user, meta);
   },
 
-  async resendOtp(email: string, purpose: 'SIGNUP' | 'RESET_PASSWORD'): Promise<void> {
+  async resendOtp(
+    email: string,
+    purpose: 'SIGNUP' | 'RESET_PASSWORD',
+    ip: string | null = null,
+  ): Promise<void> {
+    if (purpose === 'RESET_PASSWORD') {
+      // Same limits and same existence check as forgotPassword, so resend
+      // can't be used to bypass them.
+      await AuthService.forgotPassword(email, ip);
+      return;
+    }
+    if (purpose === 'SIGNUP') assertNotDisposableEmail(email);
     await OTPService.generateAndSend(email, purpose);
   },
 
-  async forgotPassword(email: string): Promise<void> {
+  async forgotPassword(email: string, ip: string | null = null): Promise<void> {
+    // Rate-limit before the user lookup so unknown emails get the same 429.
+    await assertResetOtpAllowed(email, ip);
     const user = await getUserByEmail(email);
     // Do not leak existence; only send when the account exists.
     if (user) await OTPService.generateAndSend(email, 'RESET_PASSWORD');

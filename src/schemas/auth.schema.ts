@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { displayNameSchema } from '@/lib/validation/display-name';
 
 const attributionField = z
   .string()
@@ -52,7 +53,7 @@ export const signupInitiateSchema = z.object({
 
 export const signupCompleteSchema = z.object({
   email: z.string().email(),
-  name: z.string().min(1).max(100),
+  name: displayNameSchema(100),
   password: z.string().min(8),
   code: z.string().length(6),
   attribution: attributionSchema,
@@ -84,7 +85,7 @@ export const resetPasswordSchema = z.object({
 });
 
 export const updateProfileSchema = z.object({
-  name: z.string().min(1).max(100),
+  name: displayNameSchema(100),
 });
 
 export const avatarPresignSchema = z.object({

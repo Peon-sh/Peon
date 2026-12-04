@@ -1,11 +1,16 @@
+import { createReadStream } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { sshPool, type SshTarget } from '@/lib/ssh';
 import { s3ClientForSafe } from './client';
 import type { S3Storage } from '@/lib/prisma';
 
 /**
- * Stream a file that lives on a remote server up to S3. The file is read over
- * SSH (base64 to preserve binary) and uploaded via PutObject.
+ * Stream a file that lives on a remote server up to S3 via SFTP → local temp →
+ * PutObject. Avoids shelling out to `base64` over SSH, which fails for large
+ * dumps (node-ssh ERR_OUTPUT_TOO_LARGE).
  */
 export async function uploadFileFromServer(
   target: SshTarget,
@@ -13,12 +18,19 @@ export async function uploadFileFromServer(
   key: string,
   storage: S3Storage,
 ): Promise<void> {
-  const res = await sshPool.exec(target, `base64 ${remotePath}`);
-  if (res.code !== 0) throw new Error('Failed to read backup file for upload.');
-  const body = Buffer.from(res.stdout.replace(/\s+/g, ''), 'base64');
-
-  const client = await s3ClientForSafe(storage);
-  await client.send(
-    new PutObjectCommand({ Bucket: storage.bucket, Key: key, Body: body }),
-  );
+  const dir = await mkdtemp(join(tmpdir(), 'peon-s3-upload-'));
+  const localPath = join(dir, 'payload');
+  try {
+    await sshPool.getFile(target, remotePath, localPath);
+    const client = await s3ClientForSafe(storage);
+    await client.send(
+      new PutObjectCommand({
+        Bucket: storage.bucket,
+        Key: key,
+        Body: createReadStream(localPath),
+      }),
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
 }

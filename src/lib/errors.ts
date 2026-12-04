@@ -47,3 +47,11 @@ export class PaymentRequiredError extends AppError {
     super(message, 402, code);
   }
 }
+
+export class TooManyRequestsError extends AppError {
+  retryAfterSeconds: number;
+  constructor(message = 'Too many requests. Please try again later.', retryAfterSeconds = 60) {
+    super(message, 429, 'RATE_LIMITED');
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
