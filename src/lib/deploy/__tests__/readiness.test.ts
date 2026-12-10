@@ -63,7 +63,69 @@ describe('interpretReadiness', () => {
         { status: 'running', health: 'unhealthy', exitCode: 0 },
         { mode: 'docker-health-if-present' },
       ),
+    ).toBe('pending');
+    expect(
+      interpretReadiness(
+        { status: 'restarting', health: 'unhealthy', exitCode: 1 },
+        { mode: 'docker-health-if-present' },
+      ),
     ).toBe('failed');
+  });
+
+  it('compose: unhealthy then healthy succeeds (slow first boot)', async () => {
+    const inspect = vi
+      .fn()
+      .mockResolvedValueOnce('running|starting|0')
+      .mockResolvedValueOnce('running|unhealthy|0')
+      .mockResolvedValueOnce('running|healthy|0');
+    const state = await waitForContainerReadiness(
+      { mode: 'docker-health-if-present', startPeriodSeconds: 0, intervalSeconds: 1, retries: 5 },
+      { inspect, sleep: async () => {}, log: () => {} },
+    );
+    expect(state.health).toBe('healthy');
+    expect(inspect).toHaveBeenCalledTimes(3);
+  });
+
+  it('compose: still unhealthy at the end fails with health in the message', async () => {
+    const inspect = vi.fn().mockResolvedValue('running|unhealthy|0');
+    await expect(
+      waitForContainerReadiness(
+        { mode: 'docker-health-if-present', startPeriodSeconds: 0, intervalSeconds: 1, retries: 3 },
+        { inspect, sleep: async () => {}, log: () => {} },
+      ),
+    ).rejects.toThrow(/did not become healthy.*health=unhealthy/);
+  });
+});
+
+describe('normalizeReadinessWaitOptions', () => {
+  it('gives compose services at least 5 minutes (interval × retries)', () => {
+    const opts = normalizeReadinessWaitOptions({
+      mode: 'docker-health-if-present',
+      startPeriodSeconds: 5,
+      intervalSeconds: 5,
+      retries: 10,
+    });
+    expect(opts.intervalSeconds * opts.retries).toBeGreaterThanOrEqual(300);
+    expect(opts.retries).toBe(60);
+  });
+
+  it('keeps a compose wait that is already longer', () => {
+    const opts = normalizeReadinessWaitOptions({
+      mode: 'docker-health-if-present',
+      intervalSeconds: 10,
+      retries: 100,
+    });
+    expect(opts.retries).toBe(100);
+  });
+
+  it('does not change non-compose services', () => {
+    const opts = normalizeReadinessWaitOptions({
+      mode: 'healthcheck',
+      startPeriodSeconds: 5,
+      intervalSeconds: 5,
+      retries: 10,
+    });
+    expect(opts.retries).toBe(10);
   });
 });
 
