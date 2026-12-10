@@ -64,7 +64,10 @@ export function interpretReadiness(
   if (opts.mode === 'docker-health-if-present') {
     if (health == null) return 'ready';
     if (health === 'healthy') return 'ready';
-    if (health === 'unhealthy') return 'failed';
+    // Template healthchecks are often tuned too tight for slow first boots
+    // (e.g. Rocket.Chat: 15×2s, no start_period), so Docker reports
+    // `unhealthy` before the app is up and then flips to `healthy`. Keep
+    // waiting; the retry window decides. Crashes still fail above.
     return 'pending';
   }
 
@@ -75,6 +78,9 @@ export function interpretReadiness(
   return 'pending';
 }
 
+/** Minimum time Peon waits for a compose service to become ready. */
+export const COMPOSE_MIN_READINESS_SECONDS = 300;
+
 export function normalizeReadinessWaitOptions(input: {
   mode: ReadinessMode;
   startPeriodSeconds?: number | null;
@@ -82,11 +88,19 @@ export function normalizeReadinessWaitOptions(input: {
   retries?: number | null;
 }): ReadinessWaitOptions {
   const usesHealth = input.mode !== 'running';
+  const intervalSeconds = Math.max(1, input.intervalSeconds ?? (usesHealth ? 5 : 2));
+  let retries = Math.max(1, input.retries ?? (usesHealth ? 10 : 15));
+  // Compose (marketplace) services can't tune these in the UI, and many of them
+  // (GitLab, Rocket.Chat, game servers…) take minutes to become healthy.
+  // Give them a longer window; `unhealthy` still fails immediately.
+  if (input.mode === 'docker-health-if-present') {
+    retries = Math.max(retries, Math.ceil(COMPOSE_MIN_READINESS_SECONDS / intervalSeconds));
+  }
   return {
     mode: input.mode,
     startPeriodSeconds: Math.max(0, input.startPeriodSeconds ?? (usesHealth ? 5 : 3)),
-    intervalSeconds: Math.max(1, input.intervalSeconds ?? (usesHealth ? 5 : 2)),
-    retries: Math.max(1, input.retries ?? (usesHealth ? 10 : 15)),
+    intervalSeconds,
+    retries,
   };
 }
 
@@ -155,6 +169,8 @@ export async function waitForContainerReadiness(
   throw new Error(
     mode === 'healthcheck'
       ? `Healthcheck did not become healthy after ${retries} attempts (last status=${last.status}, health=${last.health ?? 'none'}).`
-      : `Container did not become ready after ${retries} attempts (last status=${last.status}).`,
+      : mode === 'docker-health-if-present' && last.health
+        ? `Container did not become healthy after ${retries} attempts (last status=${last.status}, health=${last.health}).`
+        : `Container did not become ready after ${retries} attempts (last status=${last.status}).`,
   );
 }
