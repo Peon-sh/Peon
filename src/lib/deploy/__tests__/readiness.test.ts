@@ -12,7 +12,12 @@ describe('parseContainerInspectLine', () => {
       status: 'running',
       health: 'healthy',
       exitCode: 0,
+      restartCount: 0,
     });
+  });
+
+  it('parses the restart count when present', () => {
+    expect(parseContainerInspectLine('restarting|starting|8|1').restartCount).toBe(1);
   });
 
   it('treats none as no healthcheck', () => {
@@ -66,10 +71,63 @@ describe('interpretReadiness', () => {
     ).toBe('pending');
     expect(
       interpretReadiness(
-        { status: 'restarting', health: 'unhealthy', exitCode: 1 },
+        { status: 'restarting', health: 'unhealthy', exitCode: 1, restartCount: 2 },
         { mode: 'docker-health-if-present' },
       ),
     ).toBe('failed');
+  });
+
+  it('compose: allows one restart during startup, fails on more', () => {
+    const mode = 'docker-health-if-present' as const;
+    expect(
+      interpretReadiness({ status: 'restarting', health: 'starting', exitCode: 8, restartCount: 0 }, { mode }),
+    ).toBe('pending');
+    expect(
+      interpretReadiness({ status: 'restarting', health: 'starting', exitCode: 8, restartCount: 1 }, { mode }),
+    ).toBe('pending');
+    expect(
+      interpretReadiness({ status: 'restarting', health: 'starting', exitCode: 8, restartCount: 2 }, { mode }),
+    ).toBe('failed');
+    expect(
+      interpretReadiness({ status: 'exited', health: null, exitCode: 8, restartCount: 0 }, { mode }),
+    ).toBe('failed');
+  });
+
+  it('non-compose modes still fail on the first restart', () => {
+    for (const mode of ['running', 'healthcheck'] as const) {
+      expect(
+        interpretReadiness({ status: 'restarting', health: null, exitCode: 8, restartCount: 0 }, { mode }),
+      ).toBe('failed');
+    }
+  });
+
+  it('compose: restart once then healthy succeeds (Satisfactory first boot)', async () => {
+    const inspect = vi
+      .fn()
+      .mockResolvedValueOnce('running|starting|0|0')
+      .mockResolvedValueOnce('restarting|starting|8|0')
+      .mockResolvedValueOnce('running|starting|0|1')
+      .mockResolvedValueOnce('running|healthy|0|1');
+    const state = await waitForContainerReadiness(
+      { mode: 'docker-health-if-present', startPeriodSeconds: 0, intervalSeconds: 1, retries: 10 },
+      { inspect, sleep: async () => {}, log: () => {} },
+    );
+    expect(state.health).toBe('healthy');
+    expect(inspect).toHaveBeenCalledTimes(4);
+  });
+
+  it('compose: crash loop still fails', async () => {
+    const inspect = vi
+      .fn()
+      .mockResolvedValueOnce('restarting|starting|8|0')
+      .mockResolvedValueOnce('running|starting|0|1')
+      .mockResolvedValueOnce('restarting|starting|8|2');
+    await expect(
+      waitForContainerReadiness(
+        { mode: 'docker-health-if-present', startPeriodSeconds: 0, intervalSeconds: 1, retries: 10 },
+        { inspect, sleep: async () => {}, log: () => {} },
+      ),
+    ).rejects.toThrow(/not running.*restarts=2/);
   });
 
   it('compose: unhealthy then healthy succeeds (slow first boot)', async () => {
