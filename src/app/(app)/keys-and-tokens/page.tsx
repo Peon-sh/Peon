@@ -65,7 +65,14 @@ export default function SecurityPage() {
               <Plus className="size-4" /> Add key
             </Button>
           ) : (
-            <Button onClick={() => setTokenOpen(true)}>
+            <Button
+              onClick={() => {
+                // The dialog lives in the API keys section; show it so the
+                // dialog actually renders when clicked from the MCP tab.
+                setSection('tokens');
+                setTokenOpen(true);
+              }}
+            >
               <Plus className="size-4" /> Create API key
             </Button>
           )
