@@ -9,6 +9,8 @@ export type ContainerRuntimeState = {
   /** Docker State.Health.Status, or null when the container has no healthcheck. */
   health: string | null;
   exitCode: number;
+  /** Docker RestartCount: how many times Docker has restarted the container. */
+  restartCount?: number;
 };
 
 export type ReadinessVerdict = 'ready' | 'pending' | 'failed';
@@ -21,32 +23,55 @@ export type ReadinessWaitOptions = {
 };
 
 export function parseContainerInspectLine(line: string): ContainerRuntimeState {
-  const [status = '', healthRaw = 'none', exitRaw = '0'] = line.trim().replace(/^"|"$/g, '').split('|');
+  const [status = '', healthRaw = 'none', exitRaw = '0', restartRaw = '0'] = line
+    .trim()
+    .replace(/^"|"$/g, '')
+    .split('|');
   const health =
     !healthRaw || healthRaw === 'none' || healthRaw === '<no value>' || healthRaw === '<nil>'
       ? null
       : healthRaw;
   const exitCode = Number.parseInt(exitRaw, 10);
+  const restartCount = Number.parseInt(restartRaw, 10);
   return {
     status: status || 'unknown',
     health,
     exitCode: Number.isFinite(exitCode) ? exitCode : 0,
+    restartCount: Number.isFinite(restartCount) ? restartCount : 0,
   };
 }
 
 export type ReadinessMode = 'healthcheck' | 'running' | 'docker-health-if-present';
 
 /**
+ * How many automatic restarts a compose service may do during its first
+ * start before Peon calls it a crash loop. Some images (e.g. Satisfactory)
+ * download or set up files on first boot, exit, and come back up healthy.
+ */
+export const COMPOSE_STARTUP_RESTARTS_ALLOWED = 1;
+
+/**
  * Decide whether the container is ready, still starting, or definitively failed.
  * Health poll: healthy → success, unhealthy → fail,
  * starting → keep waiting; with no healthcheck, a stable `running` state wins
- * and restarting/exited fails (crash loop).
+ * and restarting/exited fails (crash loop). Compose services may restart
+ * once during startup (see COMPOSE_STARTUP_RESTARTS_ALLOWED).
  */
 export function interpretReadiness(
   state: ContainerRuntimeState,
   opts: { mode: ReadinessMode },
 ): ReadinessVerdict {
   const status = state.status.toLowerCase();
+
+  // Compose: Docker is bringing the container back after a first-boot exit.
+  // Give it a chance; a second crash (or exited/dead) still fails.
+  if (
+    opts.mode === 'docker-health-if-present' &&
+    status === 'restarting' &&
+    (state.restartCount ?? 0) <= COMPOSE_STARTUP_RESTARTS_ALLOWED
+  ) {
+    return 'pending';
+  }
 
   if (status === 'restarting' || status === 'exited' || status === 'dead' || status === 'removing') {
     return 'failed';
@@ -106,7 +131,7 @@ export function normalizeReadinessWaitOptions(input: {
 
 /** Format string used with `docker inspect --format=…`. */
 export const CONTAINER_INSPECT_FORMAT =
-  "{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}|{{.State.ExitCode}}";
+  "{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}|{{.State.ExitCode}}|{{.RestartCount}}";
 
 export type WaitForReadinessDeps = {
   inspect: () => Promise<string>;
@@ -145,8 +170,9 @@ export async function waitForContainerReadiness(
     const verdict = interpretReadiness(last, { mode });
 
     const healthLabel = last.health ?? 'none';
+    const restartsLabel = last.restartCount ? ` restarts=${last.restartCount}` : '';
     deps.log(
-      `Attempt ${attempt} of ${retries} | status=${last.status} health=${healthLabel}`,
+      `Attempt ${attempt} of ${retries} | status=${last.status} health=${healthLabel}${restartsLabel}`,
     );
 
     if (verdict === 'ready') {
@@ -157,7 +183,7 @@ export async function waitForContainerReadiness(
       throw new Error(
         mode === 'healthcheck'
           ? `New container is unhealthy (status=${last.status}, health=${healthLabel}, exit=${last.exitCode}).`
-          : `Container is not running (status=${last.status}, exit=${last.exitCode}).`,
+          : `Container is not running (status=${last.status}, exit=${last.exitCode}${restartsLabel}).`,
       );
     }
 
