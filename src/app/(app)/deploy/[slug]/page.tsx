@@ -18,6 +18,7 @@ import { useAuthStore } from '@/store/auth';
 import { FormField, FormSection, PageContainer, PageHeader } from '@/components/app/page';
 import { EmptyState } from '@/components/app/empty-state';
 import { marketingHref } from '@/lib/env';
+import { usePageTitle } from '@/lib/use-page-title';
 
 function resolveListedId(
   selected: string,
@@ -54,6 +55,7 @@ export default function OneClickDeployPage({
     () => templatesData?.templates.find((t) => t.slug === slug),
     [templatesData, slug],
   );
+  usePageTitle(template?.name, 'Deploy template');
 
   const { data: projects } = useQuery({
     queryKey: ['projects', workspaceId],

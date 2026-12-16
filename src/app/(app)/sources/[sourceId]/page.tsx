@@ -34,6 +34,7 @@ import { githubInstallationSettingsUrl } from '@/lib/github-urls';
 import { githubAppEventsWebhookUrl, githubAppSetupUrl } from '@/lib/webhooks/github';
 import { Boxes, CheckCircle2, Copy, ExternalLink } from 'lucide-react';
 import { Callout, CalloutSteps } from '@/components/app/callout';
+import { usePageTitle } from '@/lib/use-page-title';
 
 function isPlatformGithubSource(source: SourceDetail) {
   return source.provider === 'github' && source.kind === 'PLATFORM';
@@ -57,6 +58,7 @@ export default function SourceDetailPage({ params }: { params: Promise<{ sourceI
     queryKey: ['source', sourceId],
     queryFn: () => getSource(sourceId),
   });
+  usePageTitle(source?.name, 'Git Source');
 
   if (isLoading || !source) {
     return (

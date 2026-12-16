@@ -29,6 +29,7 @@ import {
   type Storage,
   type CreateStoragePayload,
 } from '@/services/api/storages';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const EMPTY: CreateStoragePayload = {
   name: '',
@@ -40,6 +41,7 @@ const EMPTY: CreateStoragePayload = {
 };
 
 export default function StoragesPage() {
+  usePageTitle('Storages');
   const { currentWorkspaceId } = useAuthStore();
   const wsId = currentWorkspaceId!;
   const qc = useQueryClient();

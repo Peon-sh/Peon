@@ -29,6 +29,7 @@ import {
   startGithubConnect,
   type CreateSourcePayload,
 } from '@/services/api/sources';
+import { usePageTitle } from '@/lib/use-page-title';
 
 type Provider = 'github' | 'gitlab';
 
@@ -44,6 +45,7 @@ const PROVIDER_LABEL: Record<Provider, string> = { github: 'GitHub', gitlab: 'Gi
 const MODAL_FIELD = 'lg:grid-cols-1 lg:gap-2';
 
 export default function SourcesPage() {
+  usePageTitle('Git Sources');
   const { currentWorkspaceId } = useAuthStore();
   const wsId = currentWorkspaceId!;
   const qc = useQueryClient();

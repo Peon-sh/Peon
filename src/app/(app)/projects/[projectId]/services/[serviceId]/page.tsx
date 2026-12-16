@@ -2,9 +2,9 @@
 
 import { Suspense, use, useEffect } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { type ServiceSectionId as SectionId } from '@/lib/service-sections';
+import { type ServiceSectionId as SectionId, sectionsForService } from '@/lib/service-sections';
 import { deployService, controlService, type ServiceControlAction } from '@/services/api/service';
 import { PageContainer, PageHeader } from '@/components/app/page';
 import { KindChip } from '@/components/app/kind-chip';
@@ -28,6 +28,8 @@ import { LogsSection } from '@/components/service/logs-section';
 import { TerminalSection } from '@/components/service/terminal-section';
 import { WebhooksSection } from '@/components/service/webhooks-section';
 import { DangerSection } from '@/components/service/danger-section';
+import { usePageTitle } from '@/lib/use-page-title';
+import { getProject } from '@/services/api/project';
 
 export default function ServiceDetailPage({
   params,
@@ -57,6 +59,10 @@ function ServiceDetail_({ params }: { params: Promise<{ projectId: string; servi
     router.replace(id === 'overview' ? pathname : `${pathname}?section=${id}`, { scroll: false });
 
   const { data: svc } = useServiceDetail(serviceId);
+  // Same query the project page and Environment section use, so usually cached.
+  const { data: project } = useQuery({ queryKey: ['project', projectId], queryFn: () => getProject(projectId) });
+  const sectionLabel = svc ? sectionsForService(svc).find((s) => s.id === section)?.label : undefined;
+  usePageTitle(svc?.name, sectionLabel, project?.project.name);
   const invalidate = () => invalidateServiceQueries(qc, { serviceId, projectId });
   const promptRedeploy = () => {
     showRedeployNotice({

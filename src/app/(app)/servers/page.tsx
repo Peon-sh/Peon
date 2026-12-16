@@ -12,6 +12,7 @@ import { LocalDateTime } from '@/components/app/local-datetime';
 import { AddServerModal } from '@/components/app/add-server-modal';
 import { useAuthStore } from '@/store/auth';
 import { listServers, type ServerListItem } from '@/services/api/server';
+import { usePageTitle } from '@/lib/use-page-title';
 
 function serverStatus(s: ServerListItem) {
   return !s.isReachable
@@ -22,6 +23,7 @@ function serverStatus(s: ServerListItem) {
 }
 
 export default function ServersPage() {
+  usePageTitle('Servers');
   const { currentWorkspaceId } = useAuthStore();
   const wsId = currentWorkspaceId ?? '';
   const [open, setOpen] = useState(false);
