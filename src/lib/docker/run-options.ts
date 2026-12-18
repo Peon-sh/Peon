@@ -111,8 +111,8 @@ function parseFlagBag(custom: string): FlagValues {
   return options;
 }
 
-function parseUlimits(values: string[]): Record<string, { soft: string; hard?: string }> {
-  const ulimits: Record<string, { soft: string; hard?: string }> = {};
+function parseUlimits(values: string[]): Record<string, { soft: string; hard: string }> {
+  const ulimits: Record<string, { soft: string; hard: string }> = {};
   for (const ulimit of values) {
     const [type, rest] = ulimit.split('=');
     if (!type || rest == null) continue;
@@ -120,7 +120,9 @@ function parseUlimits(values: string[]): Record<string, { soft: string; hard?: s
     if (limits.length === 2) {
       ulimits[type] = { soft: limits[0]!, hard: limits[1]! };
     } else {
-      ulimits[type] = { soft: rest };
+      // `docker run --ulimit nofile=65536` means soft = hard = 65536.
+      // Compose rejects a mapping without `hard`, so set both.
+      ulimits[type] = { soft: rest, hard: rest };
     }
   }
   return ulimits;
