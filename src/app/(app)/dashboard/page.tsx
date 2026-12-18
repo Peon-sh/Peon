@@ -16,8 +16,10 @@ import { useAuthStore } from '@/store/auth';
 import { listProjects } from '@/services/api/project';
 import { listServers } from '@/services/api/server';
 import { listPrivateKeys } from '@/services/api/privatekey';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export default function DashboardPage() {
+  usePageTitle('Dashboard');
   const { currentWorkspaceId } = useAuthStore();
   const [addServerOpen, setAddServerOpen] = useState(false);
   const [wizardForceStep, setWizardForceStep] = useState<'server' | null>(null);

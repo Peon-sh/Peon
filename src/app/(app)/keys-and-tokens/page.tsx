@@ -36,6 +36,7 @@ import {
   deleteToken,
   type CreatedToken,
 } from '@/services/api/token';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const MODAL_FIELD = 'lg:grid-cols-1 lg:gap-2';
 
@@ -51,6 +52,7 @@ export default function SecurityPage() {
   const { currentWorkspaceId } = useAuthStore();
   const wsId = currentWorkspaceId ?? '';
   const [section, setSection] = useState<Section>('keys');
+  usePageTitle(SECTIONS.find((s) => s.id === section)?.label, 'MCP & SSH keys');
   const [keyOpen, setKeyOpen] = useState(false);
   const [tokenOpen, setTokenOpen] = useState(false);
 

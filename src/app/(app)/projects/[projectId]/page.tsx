@@ -23,6 +23,7 @@ import { ProjectSettingsTab } from '@/components/app/project-settings-tab';
 import { NewServiceDialog } from '@/components/app/new-service-dialog';
 import { useAuthStore } from '@/store/auth';
 import { useProjectServices } from '@/lib/queries/service';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export default function ProjectDetailPage({
   params,
@@ -48,6 +49,10 @@ function ProjectDetail_({ params }: { params: Promise<{ projectId: string }> }) 
   const [newServiceOpen, setNewServiceOpen] = useState(() => searchParams.get('new') === 'service');
 
   const { data } = useQuery({ queryKey: ['project', projectId], queryFn: () => getProject(projectId) });
+  usePageTitle(
+    data?.project.name,
+    tab === 'members' ? 'Members' : tab === 'settings' ? 'Settings' : 'Project',
+  );
   const { data: members } = useQuery({
     queryKey: ['project-members', projectId],
     queryFn: () => getProjectMembers(projectId),

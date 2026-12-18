@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { PageContainer, PageHeader } from '@/components/app/page';
 import { currentWorkspace } from '@/store/auth';
 import { cn } from '@/lib/utils';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const SETTINGS_NAV = [
   { value: 'general', href: '/settings/general', label: 'General', ownerOnly: false },
@@ -26,6 +27,11 @@ export default function WorkspaceSettingsLayout({ children }: { children: React.
   const isOwner = workspace?.role === 'OWNER';
   const items = SETTINGS_NAV.filter((t) => !t.ownerOnly || isOwner);
   const active = activeFromPath(pathname);
+  // The LLM page lives here too but isn't in the nav list.
+  const pageLabel = pathname.startsWith('/settings/llm')
+    ? 'LLM'
+    : SETTINGS_NAV.find((t) => t.value === active)?.label;
+  usePageTitle(pageLabel, 'Settings');
 
   useEffect(() => {
     if (pathname === '/settings/audit' && workspace && !isOwner) router.replace('/settings/general');

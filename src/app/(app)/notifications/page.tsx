@@ -19,6 +19,7 @@ import {
 } from '@/services/api/notifications';
 import { NOTIFICATION_EVENTS } from '@/schemas/notifications.schema';
 import { cn } from '@/lib/utils';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const CHANNELS: NotificationChannel[] = [
   'EMAIL',
@@ -96,6 +97,7 @@ const FIELDS: Record<NotificationChannel, FieldDef[]> = {
 };
 
 export default function NotificationsPage() {
+  usePageTitle('Notifications');
   const { currentWorkspaceId } = useAuthStore();
   const wsId = currentWorkspaceId!;
   const [channel, setChannel] = useState<NotificationChannel>('EMAIL');

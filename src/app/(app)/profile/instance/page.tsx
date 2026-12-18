@@ -14,8 +14,10 @@ import {
   updateInstanceSettings,
   type InstanceSettings,
 } from '@/services/api/instance';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export default function InstanceSettingsPage() {
+  usePageTitle('Instance', 'Profile');
   const user = useAuthStore((s) => s.user);
   const qc = useQueryClient();
   const isOwner = user?.isInstanceOwner === true;

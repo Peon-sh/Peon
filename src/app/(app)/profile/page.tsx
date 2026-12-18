@@ -34,6 +34,7 @@ import {
   updateProfile,
 } from '@/services/api/auth';
 import { useAuthStore } from '@/store/auth';
+import { usePageTitle } from '@/lib/use-page-title';
 
 function initials(name: string | null | undefined, email: string | undefined): string {
   const source = name?.trim() || email || '?';
@@ -60,6 +61,7 @@ function DeviceIcon({ type }: { type: string | null }) {
 }
 
 export default function ProfilePage() {
+  usePageTitle('Profile');
   const router = useRouter();
   const { user, setSession, workspaces, clear } = useAuthStore();
   const [name, setName] = useState(user?.name ?? '');

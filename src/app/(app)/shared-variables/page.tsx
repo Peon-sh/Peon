@@ -34,6 +34,7 @@ import {
   deleteSharedVariable,
   type SharedVariableScope,
 } from '@/services/api/shared-variables';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const SCOPES: SharedVariableScope[] = ['WORKSPACE', 'PROJECT', 'SERVER'];
 const SCOPE_LABEL: Record<SharedVariableScope, string> = {
@@ -44,6 +45,7 @@ const SCOPE_LABEL: Record<SharedVariableScope, string> = {
 const MODAL_FIELD = 'lg:grid-cols-1 lg:gap-2';
 
 export default function SharedVariablesPage() {
+  usePageTitle('Shared variables');
   const { currentWorkspaceId } = useAuthStore();
   const wsId = currentWorkspaceId!;
   const qc = useQueryClient();

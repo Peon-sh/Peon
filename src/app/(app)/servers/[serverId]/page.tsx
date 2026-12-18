@@ -15,6 +15,7 @@ import { TerminalSection } from '@/components/server/terminal-section';
 import { ProxySection } from '@/components/server/proxy-section';
 import { DestinationsSection } from '@/components/server/destinations-section';
 import { DangerSection } from '@/components/server/danger-section';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export default function ServerDetailPage({ params }: { params: Promise<{ serverId: string }> }) {
   const { serverId } = use(params);
@@ -28,6 +29,7 @@ export default function ServerDetailPage({ params }: { params: Promise<{ serverI
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['server', serverId] });
+  usePageTitle(server?.name, 'Server');
 
   if (isLoading || !server) {
     return (

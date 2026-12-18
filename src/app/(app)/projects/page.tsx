@@ -24,8 +24,10 @@ import { currentWorkspace, useAuthStore } from '@/store/auth';
 import { listProjects, createProject } from '@/services/api/project';
 import { getBillingSummary } from '@/services/api/billing';
 import { publicEnv } from '@/lib/env';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export default function ProjectsPage() {
+  usePageTitle('Projects');
   const { currentWorkspaceId } = useAuthStore();
   const workspace = currentWorkspace();
   const roleCanCreate = workspace?.role === 'OWNER' || workspace?.role === 'ADMIN';
