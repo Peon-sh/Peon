@@ -33,6 +33,18 @@ describe('convertDockerRunToCompose', () => {
     });
   });
 
+  it('uses a single ulimit value for both soft and hard', () => {
+    expect(
+      convertDockerRunToCompose('--cap-add SYS_ADMIN --ulimit nofile=65536 --shm-size=256m'),
+    ).toEqual({
+      cap_add: ['SYS_ADMIN'],
+      ulimits: {
+        nofile: { soft: '65536', hard: '65536' },
+      },
+      shm_size: '256m',
+    });
+  });
+
   it('parses gpus all and device ids', () => {
     expect(convertDockerRunToCompose('--gpus all')).toEqual({
       deploy: {
