@@ -12,7 +12,7 @@ export function getStripe(): Stripe {
   }
   cached = new Stripe(key, {
     // ui_mode: 'elements' requires >= 2026-03-25.dahlia (not available on basil).
-    apiVersion: '2026-11-18.endive',
+    apiVersion: '2026-12-16.endive',
     typescript: true,
   });
   return cached;

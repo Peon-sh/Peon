@@ -12,7 +12,7 @@ overrides:
   ip-address: "^10.3.1"
   nanoid: ">=3.3.17"
   deepmerge-ts: ">=8.0.0"
-  mysql2: ">=3.22.0"
+  mysql2: ">=3.25.0"
   follow-redirects: ">=1.16.2"
   body-parser: ">=2.4.0"
   cross-spawn: "7.1.2"
