@@ -100,7 +100,7 @@
     "openai": "7.82.1",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
-    "prisma": "^8.0.1",
+    "prisma": "^7.10.1",
     "sharp": "^0.35.6",
     "shadcn": "^4.24.1",
     "tailwindcss": "^4",
