@@ -8,6 +8,7 @@ import {
 } from '@/services/external/s3/assets';
 import { PlatformS3Keys } from '@/services/external/s3/keys';
 import { assertSafeEgressUrl } from '@/lib/net/egress';
+import { createPreviewRequestGuard } from './preview-guard';
 
 const PREVIEW_DIR = path.join(process.cwd(), '.data', 'deployment-previews');
 
@@ -80,8 +81,31 @@ export async function captureDeploymentPreview(
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
     });
     try {
-      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-      await page.goto(targetUrl, { waitUntil: 'networkidle', timeout: 45_000 });
+      // The first URL was checked above, but the page can still redirect to, or
+      // load, an internal address. Check every request; service workers and
+      // WebSockets would bypass that check, so they are blocked outright.
+      const guard = createPreviewRequestGuard();
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+        serviceWorkers: 'block',
+      });
+      await context.route('**/*', guard.handle);
+      await context.routeWebSocket(() => true, (ws) => ws.close());
+      const page = await context.newPage();
+      try {
+        await page.goto(targetUrl, { waitUntil: 'networkidle', timeout: 45_000 });
+      } catch (err) {
+        if (!/ERR_BLOCKED_BY_CLIENT/.test(String(err))) throw err;
+        console.warn(
+          `[deployment-preview] skipped for ${deploymentId}: the page leads to a restricted address (${guard.blocked.join(', ')}).`,
+        );
+        return;
+      }
+      if (guard.blocked.length) {
+        console.warn(
+          `[deployment-preview] blocked restricted requests for ${deploymentId}: ${guard.blocked.join(', ')}`,
+        );
+      }
       await page.screenshot({ path: localPath, type: 'png', fullPage: false });
     } finally {
       await browser.close();
